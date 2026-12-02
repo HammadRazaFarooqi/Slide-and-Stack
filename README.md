@@ -19,7 +19,7 @@ The Windows postinstall script quotes npm’s generated launcher paths when the 
 
 ## Play
 
-- Drag a piece to an open space, or select it and tap the cell for its bounding box’s top-left corner. Use all three fixed-orientation pieces to draw the next hand.
+- Drag each piece from the tray into an open space. The moving piece preview shows its destination. Use all three fixed-orientation pieces to draw the next hand.
 - Score one point per tile. Complete rows and columns clear together. Each line gives 10 points, each additional line in the move gives another 10, and consecutive clearing moves give 5 points per previous move in the streak.
 - Clear three lines to charge a slide. Tap **Slide Ready** and choose a row arrow to shift every occupied tile one cell toward an empty edge. Unused charge caps at one. A slide can score and start charging the next slide.
 - A run ends after all available placements and potential rescue slides have been checked. Retry starts another run. Continue restores the board, hand, score and generator. The guided tutorial uses a separate practice board.

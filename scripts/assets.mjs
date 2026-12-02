@@ -29,10 +29,46 @@ await png(
   "assets/icon.png",
   512,
   512,
-  '<rect width="512" height="512" fill="#21172F"/>' + mark(28, 184, 1.73),
+  '<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#268BFF"/><stop offset="1" stop-color="#4934D9"/></linearGradient><filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="12" stdDeviation="8" flood-color="#111342" flood-opacity=".8"/></filter></defs><rect width="512" height="512" rx="108" fill="url(#bg)"/><circle cx="410" cy="100" r="100" fill="#756AFF" opacity=".55"/><circle cx="92" cy="425" r="110" fill="#1657C5" opacity=".55"/><g transform="rotate(-7 256 256)" filter="url(#shadow)"><rect x="65" y="98" width="382" height="318" rx="30" fill="#21194F" stroke="#8377FF" stroke-width="7"/>' +
+    Array.from({ length: 6 }, (_, y) =>
+      Array.from(
+        { length: 7 },
+        (_, x) =>
+          `<rect x="${82 + x * 50}" y="${114 + y * 48}" width="42" height="40" rx="8" fill="#33296C"/>`,
+      ).join(""),
+    ).join("") +
+    tile(132, 162, 84, colors[1]) +
+    tile(232, 162, 84, colors[2]) +
+    tile(282, 258, 84, colors[0]) +
+    tile(182, 306, 84, colors[4]) +
+    tile(232, 306, 84, colors[3]) +
+    '<rect x="82" y="258" width="42" height="40" rx="8" fill="#21194F" stroke="#A4FFE4" stroke-width="4" stroke-dasharray="7 6"/></g><path d="M113 226l-23 26 23 26" fill="none" stroke="#A4FFE4" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M399 226l23 26-23 26" fill="none" stroke="#FFB82E" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>',
 );
-await png("assets/adaptive.png", 512, 512, mark(105, 209, 1.14));
+await png(
+  "assets/adaptive.png",
+  512,
+  512,
+  '<rect x="22" y="134" width="92" height="92" rx="16" fill="#21172F" stroke="#A4FFE4" stroke-width="5" stroke-dasharray="8 8"/>' +
+    tile(120, 134, 92, colors[0]) +
+    tile(218, 134, 92, colors[0]) +
+    tile(316, 134, 92, colors[0]) +
+    '<path d="M115 95h-22l26-26m-26 26 26 26M402 267h22l-26 26m26-26-26-26" fill="none" stroke="#A4FFE4" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>',
+);
 await png("assets/mark.png", 528, 164, mark(0, 0, 2));
+await png(
+  "assets/home-hero.png",
+  900,
+  470,
+  '<defs><linearGradient id="hero" x2="0" y2="1"><stop stop-color="#239BFF"/><stop offset="1" stop-color="#4534DC"/></linearGradient><filter id="h"><feDropShadow dx="0" dy="12" stdDeviation="7" flood-color="#12144D" flood-opacity=".7"/></filter></defs><rect width="900" height="470" rx="34" fill="url(#hero)"/><circle cx="775" cy="90" r="145" fill="#897CFF" opacity=".44"/><circle cx="510" cy="460" r="170" fill="#165BD0" opacity=".5"/><text x="44" y="85" font-family="Arial" font-size="25" font-weight="bold" fill="#C6FFF3">SLIDE &amp; STACK</text><text x="42" y="166" font-family="Arial" font-size="53" font-weight="bold" fill="white">Slide a row.</text><text x="42" y="226" font-family="Arial" font-size="53" font-weight="bold" fill="white">Make room.</text><text x="46" y="270" font-family="Arial" font-size="21" font-weight="bold" fill="#DDEBFF">Clear lines • Build combos • Beat your best</text>' +
+    '<g filter="url(#h)">' +
+    tile(500, 116, 88, colors[1]) +
+    tile(600, 116, 88, colors[2]) +
+    tile(500, 216, 88, colors[4]) +
+    tile(600, 216, 88, colors[3]) +
+    tile(700, 216, 88, colors[0]) +
+    tile(600, 316, 88, colors[0]) +
+    '</g><rect x="500" y="316" width="88" height="88" rx="10" fill="#322441" stroke="#A4FFE4" stroke-width="4" stroke-dasharray="8 7"/><path d="M567 78l-27 26 27 26m195 176 27 26-27 26" fill="none" stroke="#A4FFE4" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>',
+);
 const text = (x, y, size, str, color) =>
   `<text x="${x}" y="${y}" font-family="Arial" font-size="${size}" font-weight="bold" fill="${color}">${str}</text>`;
 await png(

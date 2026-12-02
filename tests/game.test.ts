@@ -24,6 +24,9 @@ const single = () => ({
     { id: 3, shape: 0, color: 5 },
   ],
 });
+test("fresh profile includes sound and motion preferences without tap placement", () => {
+  assert.equal("tap" in empty().settings, false);
+});
 test("empty board, approachable starting hand, deterministic refill and stale IDs", () => {
   let r = game();
   assert.deepEqual(r, fresh(123, "test"));

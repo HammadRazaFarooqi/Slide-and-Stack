@@ -1,5 +1,5 @@
 import { cellSize, snap } from "./layout";
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Image,
   PanResponder,
@@ -21,7 +21,6 @@ import { tiles } from "./art";
 import { Label, mint, Button } from "./ui";
 type Props = {
   run: Run;
-  tap: boolean;
   reduced: boolean;
   onPlace: (id: number, x: number, y: number) => void;
   onSlide: (row: number, d: -1 | 1) => void;
@@ -57,7 +56,6 @@ function Sprite({ p, unit }: { p: Piece; unit: number }) {
 }
 export function Board({
   run,
-  tap,
   reduced,
   onPlace,
   onSlide,
@@ -69,15 +67,15 @@ export function Board({
   const [height, setHeight] = useState(420);
   const unit = cellSize(width, height),
     boardSize = unit * 8,
-    small = Math.min(19, Math.floor(unit * 0.58));
+    small = Math.min(25, Math.floor(unit * 0.72));
   const [selected, select] = useState<number | null>(null),
     [moving, move] = useState<Piece | null>(null),
     [preview, setPreview] = useState(-1),
     [sliding, setSliding] = useState(false);
-  const live = useRef({ run, onPlace, tap, unit, small, reduced });
+  const live = useRef({ run, onPlace, unit, small, reduced });
   React.useLayoutEffect(() => {
-    live.current = { run, onPlace, tap, unit, small, reduced };
-  }, [run, onPlace, tap, unit, small, reduced]);
+    live.current = { run, onPlace, unit, small, reduced };
+  }, [run, onPlace, unit, small, reduced]);
   const root = useRef<React.ComponentRef<typeof View>>(null),
     boardRef = useRef<React.ComponentRef<typeof View>>(null),
     origin = useRef({ x: 0, y: 0 }),
@@ -132,81 +130,57 @@ export function Board({
       clearTimeout(returnTimer.current);
     };
   }, []);
-  function handlers(p: Piece, slotWidth: number) {
-    let pickup = { x: 0, y: 0 };
-    let dragged = false;
-    const h = PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderGrant: (e) => {
-        clearTimeout(returnTimer.current);
-        move(null);
-        alpha.set(0);
-        actions.current.measure();
-        dragged = false;
-        setSliding(false);
-        candidate.current = -1;
-        const { locationX, locationY, pageX, pageY } = e.nativeEvent;
-        pickup = { x: pageX, y: pageY };
-        const cells = shapes[p.shape],
-          w = 1 + Math.max(...cells.map((c) => c.x)),
-          h = 1 + Math.max(...cells.map((c) => c.y)),
-          s = live.current.small;
-        anchor.current = {
-          x: Math.min(
-            w,
-            Math.max(0, (locationX - (slotWidth - w * s) / 2) / s),
-          ),
-          y: Math.min(h, Math.max(0, (locationY - (72 - h * s) / 2) / s)),
-        };
-      },
-      onPanResponderMove: (e, g) => {
-        if (!dragged && Math.abs(g.dx) + Math.abs(g.dy) < 6) return;
-        if (!dragged) {
-          dragged = true;
-          move(p);
-          select(p.id);
-          alpha.set(1);
-        }
-        actions.current.update(p, e.nativeEvent.pageX, e.nativeEvent.pageY);
-      },
-      onPanResponderRelease: (e) => {
-        if (!mounted.current) return;
-        if (dragged) {
-          actions.current.update(p, e.nativeEvent.pageX, e.nativeEvent.pageY);
-          const i = candidate.current;
-          live.current.onPlace(p.id, i < 0 ? -9 : i % 8, i >> 3);
-          if (i < 0 && !live.current.reduced) {
-            const u = live.current.unit;
-            tx.set(
-              withTiming(pickup.x - parent.current.x - anchor.current.x * u, {
-                duration: 110,
-              }),
-            );
-            ty.set(
-              withTiming(pickup.y - parent.current.y - anchor.current.y * u, {
-                duration: 110,
-              }),
-            );
-            alpha.set(withTiming(0, { duration: 110 }));
-            select(null);
-            setPreview(-1);
-            returnTimer.current = setTimeout(() => move(null), 110);
-            return;
-          }
-          select(null);
-        } else if (live.current.tap) select((v) => (v === p.id ? null : p.id));
-        move(null);
-        setPreview(-1);
-        alpha.set(0);
-      },
-      onPanResponderTerminate: () => {
-        move(null);
-        select(null);
-        setPreview(-1);
-        alpha.set(0);
-      },
-    });
-    return h.panHandlers;
+  function beginDrag(p: Piece, slotWidth: number, x: number, y: number) {
+    clearTimeout(returnTimer.current);
+    actions.current.measure();
+    move(p);
+    select(p.id);
+    setSliding(false);
+    candidate.current = -1;
+    alpha.set(1);
+    const cells = shapes[p.shape],
+      w = 1 + Math.max(...cells.map((c) => c.x)),
+      h = 1 + Math.max(...cells.map((c) => c.y)),
+      s = live.current.small;
+    anchor.current = {
+      x: Math.min(w, Math.max(0, (x - (slotWidth - w * s) / 2) / s)),
+      y: Math.min(h, Math.max(0, (y - (90 - h * s) / 2) / s)),
+    };
+  }
+  function endDrag(p: Piece, x: number, y: number) {
+    if (!mounted.current) return;
+    actions.current.update(p, x, y);
+    const i = candidate.current;
+    live.current.onPlace(p.id, i < 0 ? -9 : i % 8, i >> 3);
+    if (i < 0 && !live.current.reduced) {
+      const u = live.current.unit;
+      tx.set(
+        withTiming(x - parent.current.x - anchor.current.x * u, {
+          duration: 110,
+        }),
+      );
+      ty.set(
+        withTiming(y - parent.current.y - anchor.current.y * u, {
+          duration: 110,
+        }),
+      );
+      alpha.set(withTiming(0, { duration: 110 }));
+      select(null);
+      setPreview(-1);
+      returnTimer.current = setTimeout(() => move(null), 110);
+      return;
+    }
+    move(null);
+    select(null);
+    setPreview(-1);
+    alpha.set(0);
+  }
+  function cancelDrag() {
+    move(null);
+    select(null);
+    setPreview(-1);
+    candidate.current = -1;
+    alpha.set(0);
   }
   const selectedPiece = run.tray.find((p) => p.id === selected);
   const slotWidth = Math.min(108, (width - 48) / 3);
@@ -230,7 +204,7 @@ export function Board({
           (sliding
             ? "Choose a row arrow"
             : selectedPiece
-              ? "Tap a cell for the top-left corner"
+              ? "Drop the selected piece in an open space"
               : "Drag a piece onto the board")}
       </Label>
       <View
@@ -276,12 +250,6 @@ export function Board({
                     key={i}
                     accessibilityRole="button"
                     accessibilityLabel={`Row ${y + 1}, column ${x + 1}, ${color ? "occupied" : "empty"}`}
-                    onPress={() => {
-                      if (selectedPiece && tap && !sliding) {
-                        onPlace(selectedPiece.id, x, y);
-                        select(null);
-                      }
-                    }}
                     style={{ width: unit, height: unit, padding: 1 }}
                   >
                     <View
@@ -291,8 +259,11 @@ export function Board({
                         borderRadius: 4,
                         borderTopWidth: 2,
                         borderTopColor: "#291D36",
-                        borderWidth: highlight === i ? 2 : 0,
-                        borderColor: mint,
+                        borderWidth:
+                          highlight === i || (selectedPiece && color === 0)
+                            ? 1
+                            : 0,
+                        borderColor: highlight === i ? "#FFB82E" : "#837493",
                       }}
                     />
                     {color > 0 && (
@@ -331,13 +302,14 @@ export function Board({
                       style={{
                         position: "absolute",
                         top: row * unit,
-                        width: Math.min(40, unit),
+                        width: Math.min(38, unit * 0.88),
                         height: unit,
                         justifyContent: "center",
                         alignItems: "center",
                         backgroundColor: mint,
                         borderRadius: 6,
-                        ...(dir === 1 ? { right: -15 } : { left: -15 }),
+                        ...(dir === 1 ? { right: 3 } : { left: 3 }),
+                        elevation: 6,
                       }}
                     >
                       <Text style={{ fontWeight: "900", fontSize: 20 }}>
@@ -366,15 +338,19 @@ export function Board({
           const p = run.tray[i];
           return (
             <Slot
-              makeHandlers={p ? () => handlers(p, slotWidth) : undefined}
+              piece={p}
+              slotWidth={slotWidth}
+              onGrant={beginDrag}
+              onMove={update}
+              onRelease={endDrag}
+              onCancel={cancelDrag}
               key={p?.id ?? "empty" + i}
               accessible={!!p}
               accessibilityRole="button"
               accessibilityLabel={p ? "Select piece " + (i + 1) : undefined}
-              onAccessibilityTap={() => p && select(p.id)}
               style={{
                 width: slotWidth,
-                height: 72,
+                height: 90,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: p?.id === selected ? "#4A4057" : "#2C203A",
@@ -384,11 +360,17 @@ export function Board({
               }}
             >
               {p && moving?.id !== p.id && <Sprite p={p} unit={small} />}
+              {p && (
+                <Label size={10} color={p.id === selected ? mint : "#B9AFC3"}>
+                  {p.id === selected ? "SELECTED" : `PIECE ${i + 1}`}
+                </Label>
+              )}
             </Slot>
           );
         })}
       </View>
       <Button
+        compact
         disabled={run.charge !== 3}
         label={
           sliding
@@ -439,11 +421,76 @@ function Shine() {
 }
 
 function Slot({
-  makeHandlers,
+  piece,
+  slotWidth,
+  onGrant,
+  onMove,
+  onRelease,
+  onCancel,
   ...props
-}: React.ComponentProps<typeof View> & {
-  makeHandlers?: () => ReturnType<typeof PanResponder.create>["panHandlers"];
+}: React.ComponentProps<typeof Pressable> & {
+  piece?: Piece;
+  slotWidth: number;
+  onGrant: (piece: Piece, slotWidth: number, x: number, y: number) => void;
+  onMove: (piece: Piece, x: number, y: number) => void;
+  onRelease: (piece: Piece, x: number, y: number) => void;
+  onCancel: () => void;
 }) {
-  const [handlers] = useState(() => makeHandlers?.());
-  return <View {...props} {...handlers} />;
+  const callbacks = React.useRef({ onGrant, onMove, onRelease, onCancel });
+  React.useLayoutEffect(() => {
+    callbacks.current = { onGrant, onMove, onRelease, onCancel };
+  }, [onGrant, onMove, onRelease, onCancel]);
+  const handlers = useMemo(() => {
+    if (!piece) return undefined;
+    let dragging = false;
+    // eslint-disable-next-line react-hooks/refs -- Callbacks access refs only when touch events fire.
+    return PanResponder.create({
+      // Claim the gesture on touch-down so even fast emulator drags reliably
+      // receive move and release events. A tap still does not place anything.
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: (event) => {
+        dragging = false;
+        callbacks.current.onGrant(
+          piece,
+          slotWidth,
+          event.nativeEvent.locationX,
+          event.nativeEvent.locationY,
+        );
+      },
+      onPanResponderMove: (event, gesture) => {
+        if (!dragging && Math.abs(gesture.dx) + Math.abs(gesture.dy) <= 7)
+          return;
+        dragging = true;
+        callbacks.current.onMove(
+          piece,
+          event.nativeEvent.pageX,
+          event.nativeEvent.pageY,
+        );
+      },
+      onPanResponderRelease: (event, gesture) => {
+        if (!dragging && Math.abs(gesture.dx) + Math.abs(gesture.dy) > 7) {
+          dragging = true;
+          callbacks.current.onMove(
+            piece,
+            event.nativeEvent.pageX,
+            event.nativeEvent.pageY,
+          );
+        }
+        if (dragging) {
+          callbacks.current.onRelease(
+            piece,
+            event.nativeEvent.pageX,
+            event.nativeEvent.pageY,
+          );
+        } else {
+          // Return a tap to the tray without consuming the piece.
+          callbacks.current.onCancel();
+        }
+      },
+      onPanResponderTerminate: () => callbacks.current.onCancel(),
+    });
+    // Keep responders stable through render updates while a piece is moving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest callbacks are read from the ref.
+  }, [piece?.id, slotWidth]);
+  return <Pressable {...props} {...handlers?.panHandlers} />;
 }

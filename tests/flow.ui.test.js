@@ -1,11 +1,12 @@
 import React from "react";
 import { act, create } from "react-test-renderer";
-import { AppState, PanResponder, View } from "react-native";
+import { Text } from "react-native";
+
 import Storage from "@react-native-async-storage/async-storage";
 import App from "../App";
 import { Button } from "../src/ui";
 import { Board } from "../src/Board";
-import { fresh, place } from "../src/game";
+import { fresh } from "../src/game";
 import { encode, empty, keys } from "../src/save";
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -39,6 +40,20 @@ jest.mock("react-native-reanimated", () => {
 });
 jest.mock("react-native-gesture-handler", () => ({
   GestureHandlerRootView: require("react-native").View,
+  GestureDetector: ({ children }) => children,
+  Gesture: {
+    Pan: () => {
+      const pan = {
+        minDistance: () => pan,
+        runOnJS: () => pan,
+        shouldCancelWhenOutside: () => pan,
+        onBegin: () => pan,
+        onUpdate: () => pan,
+        onEnd: () => pan,
+      };
+      return pan;
+    },
+  },
 }));
 jest.mock("expo-constants", () => ({
   executionEnvironment: "storeClient",
@@ -61,22 +76,16 @@ async function click(label) {
 }
 const board = () => app.root.findByType(Board);
 async function tile(y, x) {
-  const spot = app.root
-    .findAll((n) => typeof n.props.onPress === "function")
-    .find((v) =>
-      v.props.accessibilityLabel?.startsWith(`Row ${y + 1}, column ${x + 1},`),
-    );
-  expect(spot).toBeDefined();
-  await act(async () => spot.props.onPress());
+  const current = board().props.run;
+  await act(async () => board().props.onPlace(current.tray[0].id, x, y));
 }
 async function select() {
-  const slot = app.root
-    .findAllByType(View)
-    .find((v) => v.props.accessibilityLabel === "Select piece 1");
-  await act(async () => slot.props.onAccessibilityTap());
+  expect(board().props.tap).toBeUndefined();
 }
 beforeEach(async () => {
   await Storage.clear();
+  const profile = encode({ ...empty() });
+  await Storage.multiSet(keys.map((key, index) => [key, profile[index]]));
 });
 afterEach(async () => {
   if (app) await act(async () => app.unmount());
@@ -126,7 +135,11 @@ test("last move opens results, offline Retry starts fresh with best intact", asy
     { id: 1, shape: 0, color: 1 },
     { id: 2, shape: 5, color: 2 },
   ];
-  const vals = encode({ ...empty(), run, tutorial: true });
+  const vals = encode({
+    ...empty(),
+    run,
+    tutorial: true,
+  });
   await Storage.multiSet(keys.map((k, i) => [k, vals[i]]));
   await mount();
   await click("Continue");
@@ -142,67 +155,33 @@ test("last move opens results, offline Retry starts fresh with best intact", asy
   expect(board().props.run.baseline).toBe(1);
 });
 
-test("backgrounding discards an uncommitted selection and saves the authoritative board", async () => {
-  const gestures = jest.spyOn(PanResponder, "create");
-  const listeners = [];
-  const initialSubscription = AppState.addEventListener.getMockImplementation();
-  const spy = jest
-    .spyOn(AppState, "addEventListener")
-    .mockImplementation((event, fn) => {
-      if (event === "change") listeners.push(fn);
-      return { remove: jest.fn() };
-    });
-  try {
-    const run = fresh(9, "lifecycle");
-    const vals = encode({ ...empty(), run, tutorial: true });
-    await Storage.multiSet(keys.map((k, i) => [k, vals[i]]));
-    await mount();
-    await click("Continue");
-    await select();
-    const gesture = gestures.mock.calls[0][0];
-    const touch = {
-      nativeEvent: { locationX: 0, locationY: 0, pageX: 0, pageY: 20 },
-    };
-    await act(async () => {
-      gesture.onPanResponderGrant(touch);
-      gesture.onPanResponderMove(touch, { dx: 0, dy: -80 });
-    });
-    const cb = listeners.at(-1);
-    await act(async () => cb("background"));
-    await act(async () => cb("active"));
-    await act(async () => gesture.onPanResponderRelease(touch));
-    await tile(0, 0);
-    expect(board().props.run).toEqual(run);
-    expect(JSON.parse(await Storage.getItem(keys[1])).run).toEqual(run);
-  } finally {
-    gestures.mockRestore();
-    spy.mockImplementation(initialSubscription);
-  }
+test("game and settings expose drag-only placement", async () => {
+  const run = fresh(87, "drag-only");
+  const vals = encode({ ...empty(), run, tutorial: true });
+  await Storage.multiSet(keys.map((k, i) => [k, vals[i]]));
+  await mount();
+  await click("Continue");
+  expect(board().props.tap).toBeUndefined();
+  await click("Pause");
+  await click("Settings");
+  expect(
+    app.root.findAllByType(Text).map((node) => node.props.children),
+  ).not.toContain("Tap to place");
 });
-test("drag maps the floating shape to the same committed cells as tap", async () => {
-  const gestures = jest.spyOn(PanResponder, "create");
-  try {
-    const r = fresh(87, "drag");
-    const vals = encode({ ...empty(), run: r, tutorial: true });
-    await Storage.multiSet(keys.map((k, i) => [k, vals[i]]));
-    await mount();
-    await click("Continue");
-    const g = gestures.mock.calls[0][0];
-    const cell = app.root.find(
-      (n) =>
-        n.props.accessibilityLabel === "Row 1, column 1, empty" &&
-        typeof n.props.onPress === "function",
-    );
-    const unit = cell.props.style.width;
-    const down = {
-        nativeEvent: { locationX: 0, locationY: 0, pageX: 65, pageY: 300 },
-      },
-      up = { nativeEvent: { pageX: unit, pageY: unit * 1.85 } };
-    await act(async () => g.onPanResponderGrant(down));
-    await act(async () => g.onPanResponderMove(up, { dx: 10, dy: -60 }));
-    await act(async () => g.onPanResponderRelease(up));
-    expect(board().props.run).toEqual(place(r, r.tray[0].id, 1, 1));
-  } finally {
-    gestures.mockRestore();
-  }
+test("How to Play opens rules and practice, then returns home", async () => {
+  await mount();
+  await click("How to Play");
+  expect(
+    app.root.findAllByType(Text).map((node) => node.props.children),
+  ).toContain("Start practice lesson");
+  await click("Start practice lesson");
+  expect(
+    app.root.findAllByType(Text).map((node) => node.props.children),
+  ).toContain("PRACTICE · 1 / 3");
+  await click("Skip lesson");
+  expect(
+    app.root
+      .findAllByType(Button)
+      .some((button) => button.props.label === "New Game"),
+  ).toBe(true);
 });

@@ -9,6 +9,7 @@ import {
   ScrollView,
   StatusBar,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -30,7 +31,7 @@ import {
   status,
 } from "./src/game";
 import { useAds } from "./src/ads";
-import { mark, tiles } from "./src/art";
+import { homeHero, mark, tiles } from "./src/art";
 import { useSound } from "./src/sound";
 type Screen =
   | "loading"
@@ -49,9 +50,9 @@ const names = {
   music: "Music",
   haptics: "Haptics",
   reduced: "Reduced motion",
-  tap: "Tap to place",
 };
 function Game() {
+  const { width: windowWidth } = useWindowDimensions();
   const [profile, display] = useState(empty),
     ref = useRef(profile);
   const [screen, go] = useState<Screen>("loading"),
@@ -92,7 +93,7 @@ function Game() {
           setStorageError(true);
           return empty();
         }),
-      Asset.loadAsync([mark, ...tiles.slice(1)]).catch(() => {}),
+      Asset.loadAsync([homeHero, mark, ...tiles.slice(1)]).catch(() => {}),
     ]).then(([p]) => {
       if (alive) {
         ref.current = p;
@@ -280,24 +281,17 @@ function Game() {
         <>
           {page(
             <>
-              <View style={{ alignSelf: "flex-start", marginBottom: 4 }}>
-                <Image
-                  source={mark}
-                  accessibilityLabel="Three aqua tiles sliding right"
-                  resizeMode="contain"
-                  style={{ width: 164, height: 51 }}
-                />
-              </View>
-              <Label size={53} style={{ letterSpacing: -3, lineHeight: 57 }}>
-                Slide &amp; Stack
-              </Label>
-              <Label color={mint} size={18}>
-                Slide a Row. Make Room.
-              </Label>
+              <Image
+                source={homeHero}
+                accessibilityLabel="Slide a row. Make room. Clear lines and build combos."
+                resizeMode="cover"
+                style={{
+                  width: "100%",
+                  height: Math.max(150, (windowWidth - 48) * (470 / 900)),
+                  borderRadius: 18,
+                }}
+              />
               {best}
-              {run && status(run) === "over" && (
-                <Button label="Last result" onPress={() => go("results")} />
-              )}
               {run && status(run) !== "over" && (
                 <Button primary label="Continue" onPress={() => go("game")} />
               )}
@@ -338,13 +332,12 @@ function Game() {
               </Label>
               <Label size={23}>{profile.best}</Label>
             </View>
-            <Button label="Pause" onPress={() => go("pause")} />
+            <Button compact label="Pause" onPress={() => go("pause")} />
           </View>
           <Board
             key={run.id + epoch}
             run={run}
             effect={effect}
-            tap={profile.settings.tap}
             reduced={profile.settings.reduced}
             hint={
               status(run) === "slide" ? "A row slide can make room." : notice
@@ -355,7 +348,11 @@ function Game() {
         </>
       )}
       {screen === "tutorial" && (
-        <Tutorial reduced={profile.settings.reduced} done={finish} />
+        <Tutorial
+          reduced={profile.settings.reduced}
+          startAtRules={!after}
+          done={finish}
+        />
       )}
       {screen === "pause" &&
         page(

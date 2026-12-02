@@ -7,16 +7,18 @@ import { place, slide } from "./game";
 export function Tutorial({
   done,
   reduced,
+  startAtRules = false,
 }: {
   done: () => void;
   reduced: boolean;
+  startAtRules?: boolean;
 }) {
-  const [step, set] = useState(0),
+  const [step, set] = useState(startAtRules ? 3 : 0),
     [demo, change] = useState(() => lesson(0)),
     [message, say] = useState("");
   const hints = [
-    "Place the amber tile at the outlined crossing.",
-    "Tap Slide Ready, then slide the top row right.",
+    "Drag the amber tile to the outlined crossing.",
+    "Tap Slide Ready, then choose the arrow on the top row.",
     "Fit the square into the top-left corner.",
   ];
   function next(n: number) {
@@ -46,7 +48,7 @@ export function Tutorial({
         </Label>
         <Button primary label="Done" onPress={done} />
         <Button
-          label="Replay lesson"
+          label="Start practice lesson"
           onPress={() => {
             change(lesson(0));
             next(0);
@@ -66,7 +68,6 @@ export function Tutorial({
       <Board
         key={step}
         run={demo}
-        tap
         reduced={reduced}
         highlight={step === 0 ? 27 : step === 2 ? 0 : undefined}
         hint={message || undefined}
@@ -102,8 +103,8 @@ export function Tutorial({
           justifyContent: "space-between",
         }}
       >
-        <Button label="Skip lesson" onPress={done} />
-        <Button label="Rules" onPress={() => next(3)} />
+        <Button compact label="Skip lesson" onPress={done} />
+        <Button compact label="Rules" onPress={() => next(3)} />
       </View>
     </View>
   );

@@ -7,3 +7,4 @@ export const tiles = [
   require("../assets/tile5.png"),
 ];
 export const mark = require("../assets/mark.png");
+export const homeHero = require("../assets/home-hero.png");

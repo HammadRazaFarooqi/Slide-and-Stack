@@ -4,7 +4,6 @@ export const defaults = {
   music: false,
   haptics: true,
   reduced: false,
-  tap: true,
 };
 export type Profile = {
   run: Run | null;

@@ -31,11 +31,13 @@ export function Button({
   onPress,
   primary = false,
   disabled = false,
+  compact = false,
 }: {
   label: string;
   onPress: () => void;
   primary?: boolean;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -45,6 +47,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
+        !compact && { alignSelf: "center", width: "76%", maxWidth: 340 },
         primary && { backgroundColor: mint, borderBottomColor: "#459688" },
         pressed && { opacity: 0.8 },
         disabled && { opacity: 0.4 },
